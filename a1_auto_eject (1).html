@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A1 Auto-Eject — Continuous Print Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f1ea;
+    --bg-soft: #ede5d8;
+    --card: #ffffff;
+    --ink: #2d2a26;
+    --ink-soft: #6b645a;
+    --ink-faint: #a39b8e;
+    --line: #e6dccb;
+    --line-soft: #f0e7d6;
+    --accent: #c9785f;
+    --accent-soft: #f4e4dc;
+    --sage: #8aa17d;
+    --sage-soft: #e3ebde;
+    --warn-soft: #fbeacb;
+    --warn-ink: #8a6420;
+    --danger-soft: #f5d9d3;
+    --danger-ink: #9a4a3c;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    font-size: 15px;
+    min-height: 100vh;
+  }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 56px 24px 80px;
+  }
+
+  header { margin-bottom: 40px; }
+  .title {
+    font-family: 'Fraunces', serif;
+    font-weight: 500;
+    font-size: 38px;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin: 0 0 10px;
+    color: var(--ink);
+  }
+  .title em {
+    font-style: italic;
+    color: var(--accent);
+    font-weight: 400;
+  }
+  .lede {
+    color: var(--ink-soft);
+    font-size: 16px;
+    max-width: 560px;
+    margin: 0;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 28px;
+    margin-bottom: 18px;
+    border: 1px solid var(--line);
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .card-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--sage-soft);
+    color: var(--sage);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .card-title {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 500;
+    margin: 0;
+  }
+  .card-desc {
+    color: var(--ink-soft);
+    font-size: 14px;
+    margin: 0 0 20px 38px;
+  }
+
+  .drop {
+    display: block;
+    border: 1.5px dashed var(--line);
+    background: var(--bg-soft);
+    padding: 24px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+  }
+  .drop:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .drop.dragover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .drop.loaded {
+    border-style: solid;
+    border-color: var(--sage);
+    background: var(--sage-soft);
+  }
+  .drop-icon {
+    font-size: 24px;
+    margin-bottom: 8px;
+    opacity: 0.5;
+  }
+  .drop.loaded .drop-icon { opacity: 1; color: var(--sage); }
+  .drop-name {
+    font-size: 15px;
+    color: var(--ink);
+    margin-bottom: 4px;
+    word-break: break-all;
+  }
+  .drop-hint {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .drop input[type=file] { display: none; }
+
+  .params {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 540px) {
+    .params { grid-template-columns: 1fr; }
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field-label {
+    font-size: 13px;
+    color: var(--ink-soft);
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* INFO TOOLTIPS */
+  .info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--line);
+    color: var(--ink-soft);
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: help;
+    position: relative;
+    transition: all 0.15s;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .info:hover, .info:focus {
+    background: var(--accent);
+    color: white;
+    outline: none;
+  }
+  .info::before { content: 'i'; }
+  .info-pop {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    background: var(--ink);
+    color: var(--bg);
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-family: 'Inter', sans-serif;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 12.5px;
+    line-height: 1.5;
+    width: 240px;
+    text-align: left;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s, transform 0.15s;
+    z-index: 100;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  }
+  .info-pop strong { color: #f4e4dc; font-weight: 600; }
+  .info-pop::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: var(--ink);
+  }
+  .info:hover .info-pop,
+  .info:focus .info-pop {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .card-head .info { margin-left: 2px; }
+  @media (max-width: 540px) {
+    .info-pop { width: 200px; }
+  }
+  .field-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .field input {
+    width: 100%;
+    background: var(--bg-soft);
+    border: 1.5px solid transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 16px;
+    padding: 11px 50px 11px 14px;
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: all 0.15s;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    background: var(--card);
+  }
+  .field-unit {
+    position: absolute;
+    right: 14px;
+    color: var(--ink-faint);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .field-help {
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 2px;
+    line-height: 1.45;
+  }
+  .field input:read-only {
+    background: var(--line-soft);
+    color: var(--ink-soft);
+  }
+
+  .toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg-soft);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .toggle:hover { background: var(--accent-soft); }
+  .toggle input {
+    margin-top: 2px;
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .toggle-label { font-size: 14.5px; color: var(--ink); }
+  .toggle-hint { color: var(--ink-soft); font-size: 12.5px; margin-top: 2px; }
+
+  .gen-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 16px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+  }
+  .gen-btn:hover:not(:disabled) {
+    background: #b86b54;
+    transform: translateY(-1px);
+  }
+  .gen-btn:disabled {
+    background: var(--line);
+    color: var(--ink-faint);
+    cursor: not-allowed;
+  }
+
+  .output-empty {
+    text-align: center;
+    color: var(--ink-faint);
+    padding: 40px 20px;
+    font-size: 14px;
+  }
+  .output-empty .em-icon {
+    font-size: 32px;
+    opacity: 0.3;
+    margin-bottom: 12px;
+  }
+  .summary {
+    background: var(--bg-soft);
+    border-radius: var(--radius-sm);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .summary-row:last-child { border-bottom: none; }
+  .summary-row .k { color: var(--ink-soft); }
+  .summary-row .v { color: var(--ink); font-weight: 500; }
+
+  .alert {
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .alert-warn { background: var(--warn-soft); color: var(--warn-ink); }
+  .alert-danger { background: var(--danger-soft); color: var(--danger-ink); }
+  .alert-info { background: var(--sage-soft); color: #5a7050; }
+
+  .dl-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 540px) {
+    .dl-row { grid-template-columns: 1fr; }
+  }
+  .dl-btn {
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: all 0.15s;
+    text-align: left;
+  }
+  .dl-btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .dl-btn .name {
+    color: var(--accent);
+    font-weight: 500;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .dl-btn .desc {
+    color: var(--ink-soft);
+    font-size: 12px;
+  }
+
+  .steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: step;
+  }
+  .step {
+    display: flex;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .step:last-child { border-bottom: none; }
+  .step-num {
+    counter-increment: step;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 1px;
+  }
+  .step-num::before { content: counter(step); }
+  .step-body { font-size: 14px; color: var(--ink); }
+  .step-body strong { font-weight: 600; }
+  .step-body code {
+    background: var(--bg-soft);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12.5px;
+    color: var(--accent);
+    font-family: ui-monospace, monospace;
+  }
+
+  .safety-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .safety-item {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 14px;
+    display: flex;
+    gap: 10px;
+  }
+  .safety-item:last-child { border-bottom: none; }
+  .safety-item .dot {
+    flex-shrink: 0;
+    color: var(--accent);
+    font-weight: 600;
+    margin-top: 1px;
+  }
+
+  .diagram {
+    background: var(--bg-soft);
+    border-radius: var(--radius-sm);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram-caption {
+    font-size: 12px;
+    color: var(--ink-soft);
+    text-align: center;
+    margin-top: 8px;
+    font-style: italic;
+  }
+
+  details { margin-top: 14px; }
+  details summary {
+    cursor: pointer;
+    color: var(--ink-soft);
+    font-size: 13px;
+    padding: 8px 0;
+    user-select: none;
+  }
+  details summary:hover { color: var(--accent); }
+  .code-pane {
+    background: var(--bg-soft);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    margin-top: 8px;
+    max-height: 300px;
+    overflow: auto;
+    font-family: ui-monospace, 'SF Mono', monospace;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    white-space: pre;
+  }
+
+  footer {
+    text-align: center;
+    color: var(--ink-faint);
+    font-size: 12px;
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+  footer em { font-family: 'Fraunces', serif; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <h1 class="title">Auto-<em>Eject</em></h1>
+    <p class="lede">
+      Generate continuous-printing G-code for the Bambu A1 / A1 mini. Upload your sliced file,
+      tune the push-off, download a looped script.
+    </p>
+  </header>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-num">1</div>
+      <h2 class="card-title">Upload your G-code</h2>
+      <span class="info" tabindex="0"><span class="info-pop"><strong>What gets uploaded?</strong> A plain <code>.gcode</code> file exported from your slicer. The tool reads the actual print layers from your file, ignores the slicer's start/end macros, then wraps your layers in the automation envelope so they can run on a loop.</span></span>
+    </div>
+    <p class="card-desc">A sliced <code>.gcode</code> file from Bambu Studio or Orca Slicer.</p>
+
+    <label class="drop" id="dropMain">
+      <div class="drop-icon">↑</div>
+      <div class="drop-name" id="mainName">Click to choose a file, or drop one here</div>
+      <div class="drop-hint" id="mainHint">.gcode preferred — .3mf is a ZIP container, see the notes below</div>
+      <input type="file" id="fileMain" accept=".gcode,.3mf,.txt" />
+    </label>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-num">2</div>
+      <h2 class="card-title">Push-off geometry</h2>
+      <span class="info" tabindex="0"><span class="info-pop"><strong>Why these numbers matter.</strong> The X-axis bar (the metal beam the print head rides on) sits above the nozzle. To push the model off, the printer drops the toolhead until the bar lands on the side of the model. Wrong numbers = bar crashes into the model, misses it, or the nozzle slams into the bed.</span></span>
+    </div>
+    <p class="card-desc">Set how high the X-bar will be when it sweeps across to push your part off.</p>
+
+    <div class="diagram" style="position: relative;">
+      <span class="info info-right" tabindex="0" style="position:absolute;top:14px;right:14px;z-index:5;"><span class="info-pop"><strong>Reading the diagram.</strong> The orange bar is the X-axis gantry at its push-off height. The orange box hanging below it is the print head with the nozzle. The green box is your model. Dotted lines show the actual Z heights — verify the bar contacts the model below its top, and the nozzle stays clear of the bed.</span></span>
+      <svg viewBox="0 0 480 240" xmlns="http://www.w3.org/2000/svg" id="geomSvg">
+        <!-- bed -->
+        <rect x="40" y="210" width="400" height="10" fill="#e6dccb" rx="2"/>
+        <text x="44" y="232" font-family="Inter" font-size="9" fill="#a39b8e">bed (Z=0)</text>
+
+        <!-- model -->
+        <rect id="diagModel" x="180" y="160" width="80" height="50" fill="#e3ebde" stroke="#8aa17d" stroke-width="1.5" rx="2"/>
+        <text x="220" y="190" font-family="Inter" font-size="11" fill="#5a7050" text-anchor="middle" id="diagModelLabel">model</text>
+        <line id="diagModelTopLine" x1="40" y1="160" x2="440" y2="160" stroke="#8aa17d" stroke-width="0.8" stroke-dasharray="3,3" opacity="0.5"/>
+        <text id="diagModelTopText" x="44" y="156" font-family="Inter" font-size="9" fill="#5a7050">model top: 50mm</text>
+
+        <!-- X-bar -->
+        <rect id="diagBar" x="60" y="100" width="360" height="6" fill="#c9785f" rx="2"/>
+        <line id="diagBarLine" x1="40" y1="103" x2="440" y2="103" stroke="#c9785f" stroke-width="0.8" stroke-dasharray="3,3" opacity="0.5"/>
+        <text id="diagBarText" x="44" y="96" font-family="Inter" font-size="9" fill="#c9785f" font-weight="600">X-bar: 45mm</text>
+
+        <!-- Print head + nozzle -->
+        <g id="diagHead">
+          <rect id="diagHeadBox" x="320" y="106" width="44" height="26" fill="white" stroke="#c9785f" stroke-width="1.5" rx="3"/>
+          <polygon id="diagNozzle" points="335,132 349,132 344,142 340,142" fill="#c9785f"/>
+          <text id="diagHeadText" x="342" y="123" font-family="Inter" font-size="9" fill="#c9785f" text-anchor="middle">head</text>
+        </g>
+        <line id="diagNozzleLine" x1="40" y1="142" x2="320" y2="142" stroke="#c9785f" stroke-width="0.8" stroke-dasharray="3,3" opacity="0.5"/>
+        <text id="diagNozzleText" x="44" y="138" font-family="Inter" font-size="9" fill="#c9785f">nozzle: 5mm</text>
+
+        <!-- Bar-nozzle offset arrow on the right -->
+        <line id="diagOffsetLineL" x1="395" y1="103" x2="395" y2="142" stroke="#a39b8e" stroke-width="1"/>
+        <line x1="392" y1="103" x2="398" y2="103" stroke="#a39b8e" stroke-width="1"/>
+        <line x1="392" y1="142" x2="398" y2="142" stroke="#a39b8e" stroke-width="1"/>
+        <text id="diagOffsetText" x="402" y="125" font-family="Inter" font-size="9" fill="#a39b8e">40mm offset</text>
+      </svg>
+      <div class="diagram-caption" id="diagCaption">Side view — heights update as you change inputs</div>
+    </div>
+
+    <div id="geomAlerts"></div>
+
+    <div class="params">
+      <div class="field">
+        <label class="field-label" for="barHeight">
+          X-bar push-off height
+          <span class="info" tabindex="0"><span class="info-pop"><strong>The Z height of the X-axis bar</strong> when it sweeps across to push your model. Set this just below the top of your model so the bar makes solid contact with the side. Example: for a 50mm-tall model, try 45mm — the bar contacts the model 5mm below its top, plenty of leverage without risking a missed sweep.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="barHeight" value="45" min="1" step="0.5" />
+          <span class="field-unit">mm</span>
+        </div>
+        <div class="field-help">Where the bar will be during push-off.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="barOffset">
+          Bar–nozzle offset
+          <span class="info" tabindex="0"><span class="info-pop"><strong>Distance from the nozzle tip to the bottom of the X-axis bar.</strong> On a stock A1 or A1 mini this is about 40mm. If you've added an aftermarket cooling duct or modified the gantry, measure the actual gap with calipers or a ruler.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="barOffset" value="40" min="10" step="0.5" />
+          <span class="field-unit">mm</span>
+        </div>
+        <div class="field-help">Default 40mm matches stock A1.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="modelHeight">
+          Model height
+          <span class="info" tabindex="0"><span class="info-pop"><strong>The Z height of your sliced model</strong> (read it from your slicer). Used only for the diagram and the safety check — to confirm the bar will actually contact the model. If you set the bar height too high, the bar sweeps over the model and misses it.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="modelHeight" value="50" min="0" step="0.1" />
+          <span class="field-unit">mm</span>
+        </div>
+        <div class="field-help">Used for the diagram and safety check.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="nozzleZ">
+          Nozzle Z (computed)
+          <span class="info" tabindex="0"><span class="info-pop"><strong>Where the nozzle ends up</strong> during push-off — calculated as <code>bar_height − bar_offset</code>. <strong>Must be greater than 0</strong> or the nozzle will crash into the bed. Aim for at least 2mm clearance for safety.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="nozzleZ" value="5" readonly />
+          <span class="field-unit">mm</span>
+        </div>
+        <div class="field-help">Below 0 = nozzle hits bed!</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-num">3</div>
+      <h2 class="card-title">Cooling &amp; release</h2>
+      <span class="info" tabindex="0"><span class="info-pop"><strong>Why cool down at all?</strong> Hot prints stick to the build plate. As the bed cools, the plastic contracts and adhesion drops sharply. The print should release with little force when cool enough — that's what the bar exploits.</span></span>
+    </div>
+    <p class="card-desc">Lower temperature = better release, longer wait.</p>
+
+    <div class="params">
+      <div class="field">
+        <label class="field-label" for="cooldownTemp">
+          Cooldown target
+          <span class="info" tabindex="0"><span class="info-pop"><strong>Bed temperature to wait for</strong> before pushing off. Lower = better release but longer cycle time. <strong>PLA:</strong> 20–30°C. <strong>PETG:</strong> 35–45°C (it shrinks less, so cool further isn't always better). <strong>ABS/ASA:</strong> 30–40°C. If parts won't release, drop 5°C and try again.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="cooldownTemp" value="25" min="10" max="60" step="1" />
+          <span class="field-unit">°C</span>
+        </div>
+        <div class="field-help">PLA: 20–30°C, PETG: 35–45°C.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="extraWait">
+          Extra wait
+          <span class="info" tabindex="0"><span class="info-pop"><strong>Extra dwell after the bed reaches target temperature.</strong> The bed sensor reads bed temp, but the part itself takes longer to cool. For thick or solid parts, add 30–60 seconds. For thin/small parts, leave at 0.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="extraWait" value="0" min="0" max="600" step="5" />
+          <span class="field-unit">sec</span>
+        </div>
+        <div class="field-help">Optional dwell after target temperature.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="repeatCount">
+          Number of copies
+          <span class="info" tabindex="0"><span class="info-pop"><strong>How many copies to chain in one job.</strong> The print body is repeated this many times in the output file. Filament use scales linearly — make sure your spool has enough. Start with 2 for testing, then scale up.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="repeatCount" value="5" min="1" max="999" step="1" />
+          <span class="field-unit">prints</span>
+        </div>
+        <div class="field-help">How many to chain in one job.</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="pushSpeed">
+          Push-off speed
+          <span class="info" tabindex="0"><span class="info-pop"><strong>How fast the gantry sweeps forward</strong> during the actual push. Slow (200–300mm/min) is gentlest and most reliable. Fast (600+) risks jerking the bed or breaking weakly-attached parts off mid-push. Default 300 works for most cases.</span></span>
+        </label>
+        <div class="field-input-wrap">
+          <input type="number" id="pushSpeed" value="300" min="100" max="1000" step="50" />
+          <span class="field-unit">mm/min</span>
+        </div>
+        <div class="field-help">Slow and steady is safest.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-num">4</div>
+      <h2 class="card-title">Options</h2>
+      <span class="info" tabindex="0"><span class="info-pop"><strong>Optional behaviors.</strong> All three of these are quality-of-life additions on top of the basic eject cycle. Defaults are sensible — only change them if you have a specific reason.</span></span>
+    </div>
+    <p class="card-desc">Fine-tune the cycle behavior.</p>
+
+    <div class="toggles">
+      <label class="toggle">
+        <input type="checkbox" id="optSidesweep" />
+        <div style="flex:1;">
+          <div class="toggle-label" style="display:inline-flex;align-items:center;gap:6px;">
+            Side-sweep clearing pass
+            <span class="info" tabindex="0"><span class="info-pop"><strong>After the main push-off,</strong> the gantry sweeps left-and-right across the bed at multiple Y positions to brush off any debris that didn't fall the first time. Adds about 10 seconds per cycle. Recommended for stubborn parts or when running unattended overnight.</span></span>
+          </div>
+          <div class="toggle-hint">Sweep the gantry across the bed after push-off to clear stray debris.</div>
+        </div>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="optBeep" />
+        <div style="flex:1;">
+          <div class="toggle-label" style="display:inline-flex;align-items:center;gap:6px;">
+            Audio cue between prints
+            <span class="info" tabindex="0"><span class="info-pop"><strong>The printer plays its built-in success melody</strong> after each successful eject. Useful if you're in the same room and want to know when each cycle finishes without watching. Disable for silent overnight runs.</span></span>
+          </div>
+          <div class="toggle-hint">Plays the printer's success melody after each eject.</div>
+        </div>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="optSkipLast" />
+        <div style="flex:1;">
+          <div class="toggle-label" style="display:inline-flex;align-items:center;gap:6px;">
+            Skip cooldown on the final print
+            <span class="info" tabindex="0"><span class="info-pop"><strong>The last copy ends with a normal print finish</strong> instead of cooling and pushing off. Saves 5–10 minutes on the final cycle since you'll be there anyway to remove the last part. Leave off if the printer needs to be fully cleared (e.g. unattended job followed by another job).</span></span>
+          </div>
+          <div class="toggle-hint">Last copy ends normally — no waiting to push off.</div>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <button class="gen-btn" id="genBtn" disabled>Generate G-code</button>
+
+  <div class="card" id="outputCard" style="margin-top:18px;">
+    <div class="card-head">
+      <div class="card-num">5</div>
+      <h2 class="card-title">Output</h2>
+    </div>
+
+    <div id="outputArea">
+      <div class="output-empty">
+        <div class="em-icon">○</div>
+        Upload a file and hit Generate to see your output here.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-num">6</div>
+      <h2 class="card-title">How to use it</h2>
+    </div>
+
+    <ol class="steps">
+      <li class="step"><div class="step-num"></div><div class="step-body">Slice your model normally in <strong>Bambu Studio</strong> or <strong>Orca Slicer</strong>. Position it where it's most likely to slide off after release (toward the front of the bed).</div></li>
+      <li class="step"><div class="step-num"></div><div class="step-body">Upload the sliced <code>.gcode</code> here, set your parameters, and download the generated file.</div></li>
+      <li class="step"><div class="step-num"></div><div class="step-body"><strong>Repackage as <code>.gcode.3mf</code>:</strong> rename the original sliced <code>.3mf</code> to <code>.zip</code>, extract, replace <code>Metadata/plate_1.gcode</code> with the generated file, re-zip, rename back to <code>.gcode.3mf</code>.</div></li>
+      <li class="step"><div class="step-num"></div><div class="step-body"><strong>Preview the file</strong> in Bambu Studio before sending it. Scrub through and verify there are no negative-Z moves anywhere.</div></li>
+      <li class="step"><div class="step-num"></div><div class="step-body">Send to the printer. <strong>Watch the first eject in person</strong> — abort with the stop button if anything looks wrong.</div></li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-num">7</div>
+      <h2 class="card-title">Before you start</h2>
+    </div>
+
+    <ul class="safety-list">
+      <li class="safety-item"><span class="dot">•</span><div>Your printer should be tilted ~10–15° toward the front so released parts slide off the bed.</div></li>
+      <li class="safety-item"><span class="dot">•</span><div>Use a textured PEI plate. Skip glue stick — adhesion needs to drop with temperature.</div></li>
+      <li class="safety-item"><span class="dot">•</span><div>Test with a small part (a 20mm cube, 2 copies) before queuing a long batch.</div></li>
+      <li class="safety-item"><span class="dot">•</span><div>Tall or fragile prints (over 200mm, or with thin necks) can topple awkwardly during push-off.</div></li>
+      <li class="safety-item"><span class="dot">•</span><div>Clear the area in front of the printer. Parts will fall.</div></li>
+    </ul>
+  </div>
+
+  <footer>
+    Built on <em>Factorian Designs'</em> A1 automation macros · Use at your own risk
+  </footer>
+
+</div>
+
+<script>
+// Prevent info icons inside checkbox labels from toggling the checkbox.
+// Also enables tap-to-toggle on touch devices (since :hover is unreliable on mobile).
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.info').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // On mobile, toggle a temporary 'show' state via focus
+      el.focus();
+    });
+    // Allow Escape to close
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') el.blur();
+    });
+  });
+});
+
+const START_GCODE = `;===== machine: A1 =========================
+;Generated by Auto-Eject — based on FactorianDesigns macros
+;===== AUTOMATION ENVELOPE START ============================
+G392 S0
+M9833.2
+
+M1002 gcode_claim_action : 2
+M1002 set_filament_type:{filament_type[initial_no_support_extruder]}
+M104 S140
+M140 S[bed_temperature_initial_layer_single]
+
+M17
+M400 S1
+M1006 S1
+M1006 A0 B10 L100 C37 D10 M60 E37 F10 N60
+M1006 A0 B10 L100 C41 D10 M60 E41 F10 N60
+M1006 A0 B10 L100 C44 D10 M60 E44 F10 N60
+M1006 W
+M18
+
+G91
+G380 S2 Z40 F1200
+G380 S3 Z-15 F1200
+G90
+M204 S6000
+M630 S0 P0
+G91
+M17 Z0.3
+G90
+M17 X0.65 Y1.2 Z0.6
+M960 S5 P1
+G90
+M220 S100
+M221 S100
+M73.2 R1.0
+M982.2 S1
+
+M1002 gcode_claim_action : 13
+G28 X
+G91
+G1 Z5 F1200
+G90
+G0 X128 F30000
+G0 Y254 F3000
+G91
+G1 Z-5 F1200
+M109 S25 H140
+M17 E0.3
+M83
+G1 E10 F1200
+G1 E-0.5 F30
+M17 D
+G28 Z P0 T140
+M104 S{nozzle_temperature_initial_layer[initial_extruder]}
+
+M1002 judge_flag build_plate_detect_flag
+M622 S1
+  G39.4
+  G90
+  G1 Z5 F1200
+M623
+
+M400
+M211 X0 Y0 Z0
+M975 S1
+G90
+G1 X-28.5 F30000
+G1 X-48.2 F3000
+M620 M
+M620 S[initial_no_support_extruder]A
+    M1002 gcode_claim_action : 4
+    M400
+    M1002 set_filament_type:UNKNOWN
+    M109 S[nozzle_temperature_initial_layer]
+    M104 S250
+    M400
+    T[initial_no_support_extruder]
+    G1 X-48.2 F3000
+    M400
+    M620.1 E F{filament_max_volumetric_speed[initial_no_support_extruder]/2.4053*60} T{nozzle_temperature_range_high[initial_no_support_extruder]}
+    M109 S250
+    M106 P1 S0
+    G92 E0
+    G1 E50 F200
+    M400
+    M1002 set_filament_type:{filament_type[initial_no_support_extruder]}
+M621 S[initial_no_support_extruder]A
+
+M109 S{nozzle_temperature_range_high[initial_no_support_extruder]} H300
+G92 E0
+G1 E50 F200
+M400
+M106 P1 S178
+G92 E0
+G1 E5 F200
+M104 S{nozzle_temperature_initial_layer[initial_no_support_extruder]}
+G92 E0
+G1 E-0.5 F300
+
+G1 X-28.5 F30000
+G1 X-48.2 F3000
+G1 X-28.5 F30000
+G1 X-48.2 F3000
+
+M400
+M106 P1 S0
+
+M1002 judge_flag g29_before_print_flag
+G90
+G1 Z5 F1200
+G1 X0 Y0 F30000
+G29.2 S1
+M190 S[bed_temperature_initial_layer_single]
+M109 S140
+M106 S0
+M622 J1
+    M1002 gcode_claim_action : 1
+    G29 A1 X{first_layer_print_min[0]} Y{first_layer_print_min[1]} I{first_layer_print_size[0]} J{first_layer_print_size[1]}
+    M400
+    M500
+M623
+
+M1002 judge_flag g29_before_print_flag
+M622 J0
+    M1002 gcode_claim_action : 13
+    G28
+M623
+
+G1 X108.000 Y-0.500 F30000
+G1 Z0.300 F1200
+M400
+G2814 Z0.32
+
+M104 S{nozzle_temperature_initial_layer[initial_extruder]}
+
+M1002 gcode_claim_action : 0
+M400
+G1 Z3 F800
+M106 P1 S255
+M109 S{nozzle_temperature_initial_layer[initial_extruder]-20}
+
+{if curr_bed_type=="Textured PEI Plate"}
+G29.1 Z{-0.02}
+{endif}
+
+M960 S1 P0
+M960 S2 P0
+M106 S0
+M106 P2 S0
+M106 P3 S0
+M975 S1
+G90
+M83
+T1000
+M211 X0 Y0 Z0
+M1007 S1
+G29.4
+G0 E2.2 F800
+M104 S{nozzle_temperature_initial_layer[initial_extruder]}
+;===== AUTOMATION ENVELOPE START END ========================
+`;
+
+function buildEjectGcode(params, isLastCycle) {
+  const { cooldownTemp, extraWait, barHeight, barOffset, modelHeight, pushSpeed, sidesweep, beep, skipLast } = params;
+  const nozzleZ = Math.max(0.5, barHeight - barOffset);
+
+  if (isLastCycle && skipLast) {
+    return `
+;===== FINAL CYCLE — NORMAL END (no push-off) ===============
+G392 S0
+M400
+G92 E0
+G1 E-0.8 F1800
+G1 Z{max_layer_z + 0.5} F900
+G1 X0 Y{first_layer_center_no_wipe_tower[1]} F18000
+G1 X-13.0 F3000
+
+M140 S0
+M106 S0
+M106 P2 S0
+M106 P3 S0
+
+M620 S255
+G1 X267 F15000
+T255
+G1 X-28.5 F18000
+G1 X-48.2 F3000
+G1 X-28.5 F18000
+G1 X-48.2 F3000
+M621 S255
+
+M104 S0
+M400
+M17 S
+M17 Z0.4
+M400
+M220 S100
+M201.2 K1.0
+M73.2 R1.0
+M1002 set_gcode_claim_speed_level : 0
+M400
+M18 X Y Z
+;===== END OF JOB ===========================================
+`;
+  }
+
+  let cooldownLines = '';
+  for (let i = 0; i < 15; i++) cooldownLines += `M190 S${cooldownTemp}\t;wait for bed cooldown\n`;
+  let waitBlock = extraWait > 0 ? `G4 S${extraWait}\t;additional dwell after target temp\n` : '';
+  let beepBlock = beep ? `
+;===== eject success cue =====
+M17
+M400 S1
+M1006 S1
+M1006 A0 B20 L100 C37 D20 M40 E42 F20 N60
+M1006 A0 B10 L100 C44 D10 M60 E44 F10 N60
+M1006 A0 B10 L100 C46 D10 M80 E46 F10 N80
+M1006 W
+` : '';
+  let sidesweepBlock = sidesweep ? `
+;===== side sweep / safety clear ==============
+G1 Y262 F800
+G1 Z1 F600
+G1 Y210 F2000
+G1 X256 F800
+G1 X-48 F2000
+G1 Y165 F2000
+G1 X256 F800
+G1 X-48 F2000
+G1 Y120 F2000
+G1 X256 F800
+G1 X-48 F2000
+G1 Y75 F2000
+G1 X256 F800
+G1 X-48 F2000
+G1 Y30 F2000
+G1 X256 F800
+G1 X-48 F2000
+G1 Y0 F2000
+G1 X256 F800
+G1 X-48 F2000
+G1 Y262 F2000
+` : '';
+
+  return `
+;===== EJECT CYCLE ==========================================
+G392 S0
+M400
+G92 E0
+G1 E-0.8 F1800
+G1 Z{max_layer_z + 0.5} F900
+G1 X0 Y{first_layer_center_no_wipe_tower[1]} F18000
+G1 X-13.0 F3000
+
+M140 S0
+M106 S0
+M106 P2 S0
+M106 P3 S0
+
+M620 S255
+G1 X267 F15000
+T255
+G1 X-28.5 F18000
+G1 X-48.2 F3000
+G1 X-28.5 F18000
+G1 X-48.2 F3000
+M621 S255
+
+M104 S0
+M400
+M17 S
+M17 Z0.4
+
+;===== COOLDOWN to ${cooldownTemp}°C ============
+G90
+G1 X-48 Y262 F3600
+${cooldownLines}M140 S0
+${waitBlock}
+;===== PUSH-OFF ===============================
+; X-bar push-off height: ${barHeight}mm  |  Bar-nozzle offset: ${barOffset}mm
+; Nozzle Z during push: ${barHeight} - ${barOffset} = ${nozzleZ.toFixed(2)}mm above bed
+; Model height: ${modelHeight}mm (bar contacts ${(modelHeight - barHeight).toFixed(1)}mm below model top)
+G1 Z${nozzleZ.toFixed(2)} F600
+M400 P100
+G1 Y-0.5 F${pushSpeed}
+${sidesweepBlock}
+M17 R
+M220 S100
+M201.2 K1.0
+M73.2 R1.0
+M1002 set_gcode_claim_speed_level : 0
+${beepBlock}
+;===== EJECT CYCLE END ======================================
+`;
+}
+
+function buildReprepGcode() {
+  return `
+;===== RE-PREP FOR NEXT COPY ================================
+G90
+M83
+T1000
+M104 S{nozzle_temperature_initial_layer[initial_extruder]}
+M140 S[bed_temperature_initial_layer_single]
+M190 S[bed_temperature_initial_layer_single]
+M109 S{nozzle_temperature_initial_layer[initial_extruder]}
+
+G28 Z P0 T140
+
+G1 X-28.5 F30000
+G1 X-48.2 F3000
+G92 E0
+G1 E5 F200
+G92 E0
+G1 E-0.5 F300
+G1 X-28.5 F30000
+G1 X-48.2 F3000
+
+G1 X108 Y-0.5 F30000
+G1 Z0.3 F1200
+M400
+G0 E2.2 F800
+;===== READY FOR NEXT COPY ==================================
+`;
+}
+
+const FINAL_END = `
+;===== FINAL JOB END ========================================
+M104 S0
+M140 S0
+M106 S0
+M106 P2 S0
+M106 P3 S0
+
+M620 S255
+G1 X267 F15000
+T255
+G1 X-28.5 F18000
+G1 X-48.2 F3000
+M621 S255
+
+M400
+G90
+G1 X-48 Y180 F3600
+
+M17
+M400 S1
+M1006 S1
+M1006 A0 B20 L100 C37 D20 M40 E42 F20 N60
+M1006 A0 B10 L100 C44 D10 M60 E44 F10 N60
+M1006 A0 B10 L100 C46 D10 M80 E46 F10 N80
+M1006 A44 B20 L100 C39 D20 M60 E48 F20 N60
+M1006 W
+
+M400
+M18 X Y Z
+;===== END ==================================================
+`;
+
+let mainGcodeText = null;
+let mainFileName = null;
+
+const dropMain = document.getElementById('dropMain');
+const fileMain = document.getElementById('fileMain');
+const mainName = document.getElementById('mainName');
+const mainHint = document.getElementById('mainHint');
+const genBtn = document.getElementById('genBtn');
+
+dropMain.addEventListener('click', () => fileMain.click());
+fileMain.addEventListener('change', (e) => handleMainFile(e.target.files[0]));
+
+['dragover','dragenter'].forEach(ev =>
+  dropMain.addEventListener(ev, e => { e.preventDefault(); dropMain.classList.add('dragover'); })
+);
+['dragleave','drop'].forEach(ev =>
+  dropMain.addEventListener(ev, e => { e.preventDefault(); dropMain.classList.remove('dragover'); })
+);
+dropMain.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length) handleMainFile(e.dataTransfer.files[0]);
+});
+
+function handleMainFile(file) {
+  if (!file) return;
+  mainFileName = file.name;
+  const is3mf = file.name.match(/\.3mf$/i);
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    let text = e.target.result;
+    if (is3mf) {
+      mainGcodeText = '__BINARY_3MF__';
+      mainName.textContent = file.name;
+      mainHint.textContent = `⚠ .3mf is a ZIP — please upload a plain .gcode file instead`;
+      dropMain.classList.remove('loaded');
+    } else {
+      mainGcodeText = text;
+      const lines = text.split('\n').length;
+      mainName.textContent = file.name;
+      mainHint.textContent = `${(file.size / 1024).toFixed(1)} KB · ${lines.toLocaleString()} lines`;
+      dropMain.classList.add('loaded');
+    }
+    updateGenButton();
+  };
+  reader.readAsText(file);
+}
+
+const barHeightI = document.getElementById('barHeight');
+const barOffsetI = document.getElementById('barOffset');
+const modelHeightI = document.getElementById('modelHeight');
+const nozzleZI = document.getElementById('nozzleZ');
+
+const diagModel = document.getElementById('diagModel');
+const diagModelLabel = document.getElementById('diagModelLabel');
+const diagModelTopLine = document.getElementById('diagModelTopLine');
+const diagModelTopText = document.getElementById('diagModelTopText');
+const diagBar = document.getElementById('diagBar');
+const diagBarLine = document.getElementById('diagBarLine');
+const diagBarText = document.getElementById('diagBarText');
+const diagHeadBox = document.getElementById('diagHeadBox');
+const diagNozzle = document.getElementById('diagNozzle');
+const diagHeadText = document.getElementById('diagHeadText');
+const diagNozzleLine = document.getElementById('diagNozzleLine');
+const diagNozzleText = document.getElementById('diagNozzleText');
+const diagOffsetLineL = document.getElementById('diagOffsetLineL');
+const diagOffsetText = document.getElementById('diagOffsetText');
+const geomAlerts = document.getElementById('geomAlerts');
+const diagCaption = document.getElementById('diagCaption');
+
+// SVG layout constants
+const SVG_BED_Y = 210;     // y-pixel of bed surface (Z = 0)
+const SVG_TOP_Y = 20;      // y-pixel of the top of drawable area
+const SVG_USABLE = SVG_BED_Y - SVG_TOP_Y;  // 190px
+
+function recalcGeometry() {
+  const barH = parseFloat(barHeightI.value) || 0;
+  const offset = parseFloat(barOffsetI.value) || 0;
+  const modelH = parseFloat(modelHeightI.value) || 0;
+  const nozzleZ = barH - offset;
+
+  nozzleZI.value = nozzleZ.toFixed(2);
+
+  // Color the nozzle Z field red if dangerous
+  if (nozzleZ < 0) {
+    nozzleZI.style.color = '#9a4a3c';
+    nozzleZI.style.fontWeight = '600';
+  } else if (nozzleZ < 2) {
+    nozzleZI.style.color = '#8a6420';
+    nozzleZI.style.fontWeight = '600';
+  } else {
+    nozzleZI.style.color = '';
+    nozzleZI.style.fontWeight = '';
+  }
+
+  // Determine vertical scale: pick max of all relevant heights, plus headroom
+  const maxZ = Math.max(barH + 8, modelH + 8, offset + 10, 60);
+  const mmToY = (z) => SVG_BED_Y - (z / maxZ) * SVG_USABLE;
+
+  // Update model
+  const modelTopY = mmToY(modelH);
+  diagModel.setAttribute('y', modelTopY);
+  diagModel.setAttribute('height', SVG_BED_Y - modelTopY);
+  diagModelLabel.setAttribute('y', (modelTopY + SVG_BED_Y) / 2 + 4);
+  diagModelLabel.textContent = `model`;
+  diagModelTopLine.setAttribute('y1', modelTopY);
+  diagModelTopLine.setAttribute('y2', modelTopY);
+  diagModelTopText.setAttribute('y', modelTopY - 3);
+  diagModelTopText.textContent = `model top: ${modelH}mm`;
+
+  // Update X-bar
+  const barY = mmToY(barH);
+  diagBar.setAttribute('y', barY - 3);
+  diagBarLine.setAttribute('y1', barY);
+  diagBarLine.setAttribute('y2', barY);
+  diagBarText.setAttribute('y', barY - 6);
+  diagBarText.textContent = `X-bar: ${barH.toFixed(1)}mm`;
+
+  // Update head + nozzle (head sits above nozzle, nozzle at nozzleZ)
+  const nozzleY = mmToY(Math.max(nozzleZ, -2));   // clamp display only
+  // Head box hangs from bar to just above the nozzle
+  const headBoxTop = barY + 3;
+  const headBoxBottom = nozzleY;
+  const headBoxHeight = Math.max(15, headBoxBottom - headBoxTop);
+  diagHeadBox.setAttribute('y', headBoxTop);
+  diagHeadBox.setAttribute('height', headBoxHeight);
+  diagHeadText.setAttribute('y', headBoxTop + headBoxHeight/2 + 3);
+  // Nozzle triangle pointing down to nozzleY
+  const nx = 344;
+  diagNozzle.setAttribute('points', `${nx-9},${nozzleY} ${nx+5},${nozzleY} ${nx},${nozzleY+8}`);
+  diagNozzleLine.setAttribute('y1', nozzleY);
+  diagNozzleLine.setAttribute('y2', nozzleY);
+  diagNozzleLine.setAttribute('x2', 320);
+  diagNozzleText.setAttribute('y', nozzleY - 3);
+  if (nozzleZ < 0) {
+    diagNozzleText.textContent = `nozzle: ${nozzleZ.toFixed(1)}mm — CRASH!`;
+    diagNozzleText.setAttribute('fill', '#9a4a3c');
+    diagNozzleText.setAttribute('font-weight', '600');
+  } else {
+    diagNozzleText.textContent = `nozzle: ${nozzleZ.toFixed(1)}mm`;
+    diagNozzleText.setAttribute('fill', '#c9785f');
+    diagNozzleText.setAttribute('font-weight', '');
+  }
+
+  // Update offset arrow
+  diagOffsetLineL.setAttribute('y1', barY);
+  diagOffsetLineL.setAttribute('y2', nozzleY);
+  diagOffsetText.setAttribute('y', (barY + nozzleY) / 2 + 3);
+  diagOffsetText.textContent = `${offset}mm offset`;
+
+  // Build alert messages
+  let alerts = [];
+  if (nozzleZ < 0) {
+    alerts.push({type:'danger', text:`<strong>The nozzle would crash into the bed.</strong> Nozzle Z = ${nozzleZ.toFixed(2)}mm. Raise your X-bar push-off height to at least ${offset.toFixed(1)}mm.`});
+  } else if (nozzleZ < 2) {
+    alerts.push({type:'warn', text:`Nozzle clearance is very tight (${nozzleZ.toFixed(2)}mm above bed). Consider raising bar height for safety margin.`});
+  }
+  if (modelH > 0 && barH >= modelH) {
+    alerts.push({type:'warn', text:`<strong>The X-bar will sweep over the top of your model</strong> (bar at ${barH}mm, model top at ${modelH}mm). The bar must be lower than the model top to make contact.`});
+  }
+  if (modelH > 0 && barH < modelH * 0.5) {
+    alerts.push({type:'warn', text:`Bar height is very low on the model (${barH}mm vs ${modelH}mm tall). Push-off may slip — try setting the bar 5–10mm below the model top.`});
+  }
+  if (modelH > 0 && barH > modelH * 0.5 && barH < modelH) {
+    // Looks good — no alert needed, but show a positive caption
+    diagCaption.textContent = `✓ Bar contacts model ${(modelH - barH).toFixed(1)}mm below its top — looks good`;
+    diagCaption.style.color = '#5a7050';
+  } else {
+    diagCaption.textContent = `Side view — heights update as you change inputs`;
+    diagCaption.style.color = '';
+  }
+
+  geomAlerts.innerHTML = alerts.map(a =>
+    `<div class="alert alert-${a.type}">${a.text}</div>`
+  ).join('');
+}
+
+[barHeightI, barOffsetI, modelHeightI].forEach(el => el.addEventListener('input', recalcGeometry));
+recalcGeometry();
+
+function updateGenButton() {
+  if (mainGcodeText && mainGcodeText !== '__BINARY_3MF__') {
+    genBtn.disabled = false;
+  } else {
+    genBtn.disabled = true;
+  }
+}
+
+function extractPrintBody(gcodeText) {
+  const lines = gcodeText.split('\n');
+  let bodyStart = -1, bodyEnd = -1;
+
+  const startMarkers = [
+    /;HEIGHT:/i, /;LAYER:0/i, /; layer num\/total_layer_count: 1\//i,
+    /;LAYER_CHANGE/i, /; CHANGE_LAYER/i, /;TYPE:/i
+  ];
+  const endMarkers = [
+    /; filament end gcode/i, /;===== date:/i, /; END_OF_PRINT/i, /; total layer number:/i
+  ];
+
+  for (let i = 0; i < lines.length; i++) {
+    if (startMarkers.some(re => re.test(lines[i]))) { bodyStart = i; break; }
+  }
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (endMarkers.some(re => re.test(lines[i]))) { bodyEnd = i; break; }
+  }
+  if (bodyStart === -1) bodyStart = Math.min(200, Math.floor(lines.length * 0.05));
+  if (bodyEnd === -1 || bodyEnd <= bodyStart) bodyEnd = Math.max(bodyStart + 1, lines.length - 100);
+
+  return lines.slice(bodyStart, bodyEnd).join('\n');
+}
+
+genBtn.addEventListener('click', generate);
+let generatedGcode = null, generatedReadme = null;
+
+function generate() {
+  if (!mainGcodeText || mainGcodeText === '__BINARY_3MF__') return;
+
+  const params = {
+    cooldownTemp: parseInt(document.getElementById('cooldownTemp').value),
+    extraWait: parseInt(document.getElementById('extraWait').value),
+    barHeight: parseFloat(document.getElementById('barHeight').value),
+    barOffset: parseFloat(document.getElementById('barOffset').value),
+    modelHeight: parseFloat(document.getElementById('modelHeight').value),
+    pushSpeed: parseInt(document.getElementById('pushSpeed').value),
+    repeatCount: parseInt(document.getElementById('repeatCount').value),
+    sidesweep: document.getElementById('optSidesweep').checked,
+    beep: document.getElementById('optBeep').checked,
+    skipLast: document.getElementById('optSkipLast').checked,
+  };
+
+  const nozzleZ = (params.barHeight - params.barOffset).toFixed(2);
+  const printBody = extractPrintBody(mainGcodeText);
+  const reprepBody = buildReprepGcode();
+
+  let out = '';
+  out += `;==============================================================\n`;
+  out += `; AUTO-EJECT CONTINUOUS PRINT — ${params.repeatCount} COPIES\n`;
+  out += `; Generated ${new Date().toISOString()}\n`;
+  out += `; Source: ${mainFileName}\n`;
+  out += `; X-bar height: ${params.barHeight}mm  |  Nozzle Z: ${nozzleZ}mm  |  Cooldown: ${params.cooldownTemp}°C\n`;
+  out += `;==============================================================\n\n`;
+
+  out += START_GCODE;
+
+  for (let cycle = 1; cycle <= params.repeatCount; cycle++) {
+    const isLast = (cycle === params.repeatCount);
+    out += `\n;==============================================================\n`;
+    out += `; ===== COPY ${cycle} OF ${params.repeatCount} =====\n`;
+    out += `;==============================================================\n`;
+    out += printBody;
+    out += '\n';
+    out += buildEjectGcode(params, isLast);
+    if (!isLast) out += reprepBody;
+  }
+
+  out += FINAL_END;
+
+  generatedGcode = out;
+  generatedReadme = buildReadme(params);
+  renderOutput(params, out);
+}
+
+function buildReadme(p) {
+  const nozzleZ = (p.barHeight - p.barOffset).toFixed(2);
+  return `BAMBU A1 AUTO-EJECT — DEPLOYMENT NOTES
+========================================
+
+Generated: ${new Date().toISOString()}
+Source file: ${mainFileName}
+
+PARAMETERS
+----------
+  Repeat count        : ${p.repeatCount} copies
+  Cooldown target     : ${p.cooldownTemp}C
+  Extra dwell         : ${p.extraWait}s after target reached
+  X-bar push height   : ${p.barHeight}mm
+  Bar-Nozzle offset   : ${p.barOffset}mm
+  Model height        : ${p.modelHeight}mm
+  Nozzle Z (computed) : ${nozzleZ}mm above bed
+  Push speed          : ${p.pushSpeed}mm/min
+  Side-sweep pass     : ${p.sidesweep ? 'YES' : 'no'}
+  Audio cues          : ${p.beep ? 'YES' : 'no'}
+  Skip last cooldown  : ${p.skipLast ? 'YES' : 'no'}
+
+DEPLOYMENT
+----------
+1. Open Bambu Studio. Confirm you have the original .gcode.3mf for
+   this print -- you will repackage with it.
+
+2. Repackage as .gcode.3mf (recommended):
+   a) Locate the original sliced .gcode.3mf for this model.
+   b) Rename a copy to .zip and extract.
+   c) Inside, find Metadata/plate_1.gcode.
+   d) Replace plate_1.gcode with the contents of auto_eject.gcode.
+   e) Re-zip the folder and rename to your-name.gcode.3mf.
+   f) Send to the printer via Bambu Studio / Bambu Handy / SD card.
+
+3. BEFORE STARTING -- preview the file in Bambu Studio and verify:
+     - No negative Z moves at any point.
+     - The X-bar sweeps below the top of the model (so it makes contact).
+     - The nozzle stays above the bed (Nozzle Z > 0).
+     - Toolhead never lands on top of the model.
+
+4. RUN -- watch the FIRST eject cycle in person. Abort with the stop
+   button if anything looks wrong.
+
+PHYSICAL SETUP
+--------------
+- Tilt printer ~10-15 degrees toward the front so released parts
+  slide off the bed.
+- Use a textured PEI plate.
+- No glue stick or hairspray.
+- Clear the area in front of the printer.
+
+TROUBLESHOOTING
+---------------
+Bar misses the model (sweeps over the top)
+  -> Lower the X-bar Push Height. Set it 5-10mm below the model top.
+
+Bar barely contacts model / weak push
+  -> Lower the X-bar Push Height further (push lower on the model).
+
+Nozzle hits the bed
+  -> Raise the X-bar Push Height so Nozzle Z stays above 0.
+  -> Verify the Bar-Nozzle Offset is correct for your printer.
+
+Model doesn't release
+  -> Lower Cooldown Target by 5C.
+  -> Increase Extra Wait to 60s.
+  -> Clean plate with isopropyl alcohol between batches.
+
+Next print fails (debris on plate)
+  -> Enable Side-sweep clearing pass.
+  -> Add more bed tilt.
+
+First-layer fails on copy 2+
+  -> Bed may not have re-heated fully. Increase wait time.
+
+Based on Factorian Designs' A1/A1-mini automation macros.
+Watch their full tutorial video before using in production.
+
+USE AT YOUR OWN RISK.
+`;
+}
+
+function renderOutput(params, gcode) {
+  const out = document.getElementById('outputArea');
+  const nozzleZ = (params.barHeight - params.barOffset).toFixed(2);
+  const lines = gcode.split('\n').length;
+  const sizeKB = (new Blob([gcode]).size / 1024).toFixed(1);
+
+  let alerts = '';
+  if (parseFloat(nozzleZ) < 0) {
+    alerts += `<div class="alert alert-danger">⚠ <strong>Nozzle Z is below the bed (${nozzleZ}mm).</strong> The nozzle will crash. Raise the X-bar Push Height before running this file.</div>`;
+  } else if (parseFloat(nozzleZ) < 2) {
+    alerts += `<div class="alert alert-warn">Nozzle clearance is tight (${nozzleZ}mm). Acceptable but watch the first cycle closely.</div>`;
+  }
+  if (params.modelHeight > 0 && params.barHeight >= params.modelHeight) {
+    alerts += `<div class="alert alert-danger">⚠ <strong>The bar will sweep over the model</strong> (bar at ${params.barHeight}mm, model top at ${params.modelHeight}mm). Lower the bar height or the push-off won't make contact.</div>`;
+  }
+  if (params.modelHeight > 200) {
+    alerts += `<div class="alert alert-warn">Tall model (${params.modelHeight}mm). Tall prints can topple awkwardly during push-off — try a single-print test first.</div>`;
+  }
+
+  out.innerHTML = `
+    <div class="summary">
+      <div class="summary-row"><span class="k">Copies queued</span><span class="v">${params.repeatCount}</span></div>
+      <div class="summary-row"><span class="k">Cooldown target</span><span class="v">${params.cooldownTemp}°C</span></div>
+      <div class="summary-row"><span class="k">X-bar push height</span><span class="v">${params.barHeight} mm</span></div>
+      <div class="summary-row"><span class="k">Nozzle Z (computed)</span><span class="v">${nozzleZ} mm</span></div>
+      <div class="summary-row"><span class="k">Push speed</span><span class="v">${params.pushSpeed} mm/min</span></div>
+      <div class="summary-row"><span class="k">Output size</span><span class="v">${sizeKB} KB · ${lines.toLocaleString()} lines</span></div>
+    </div>
+
+    ${alerts}
+
+    <div class="alert alert-info">Download both files. Read the README, then preview the G-code in your slicer before sending it to the printer.</div>
+
+    <div class="dl-row">
+      <button class="dl-btn" id="dlGcode">
+        <span class="name">↓ auto_eject.gcode</span>
+        <span class="desc">The looped print job</span>
+      </button>
+      <button class="dl-btn" id="dlReadme">
+        <span class="name">↓ README.txt</span>
+        <span class="desc">Notes &amp; troubleshooting</span>
+      </button>
+    </div>
+
+    <details>
+      <summary>Preview the eject macro →</summary>
+      <div class="code-pane">${escapeHtml(buildEjectGcode(params, false))}</div>
+    </details>
+  `;
+
+  document.getElementById('dlGcode').addEventListener('click', () => download('auto_eject.gcode', generatedGcode));
+  document.getElementById('dlReadme').addEventListener('click', () => download('README.txt', generatedReadme));
+
+  document.getElementById('outputCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function download(filename, content) {
+  const blob = new Blob([content], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
